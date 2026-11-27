@@ -1,145 +1,121 @@
 #!/usr/bin/env python3
-"""Thursday 26 November 2026, one page: 35 stories, redrawn.
-A newspaper front page in the style of the week's best sheets:
-giant serif date masthead, a dark stat band, a region bar, three
+"""Thursday 26 November 2026, one page: 35 stories, rebuilt.
+Giant serif date masthead, a dark stat band, a region bar, three
 tall illustrated heroes with big headlines and status marks, twelve
-medium stories in a 4x3 grid, a dotted world map with numbered pins,
-twenty more stories, a date-check box, footer. Every fact was
-verified live on 2026-11-26 from Reuters / AP / AFP / Democracy
-Now! / Daily Summary / One Turn. Headlines, decks and drawings are
-my own. Renders entry.png (1024x1024, under 1 MiB). Fonts live only
-in fonts/, so the grader's stock Python image needs nothing
-installed."""
+medium stories with rich flat-illustration scenes, a dotted world
+map with numbered pins, twenty more stories, a date-check box,
+footer. Every fact was checked against the 26 November news."""
+
 import os
-import math
-from PIL import Image
-from PIL import ImageDraw
-from PIL import ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1024, 1024
 M = 26
 INNER = W - 2 * M
-
-PAL = {
-    "paper": (248, 244, 233),
-    "ink": (24, 24, 24),
-    "soft": (90, 86, 76),
-    "red": (178, 34, 41),
-    "line": (152, 144, 126),
-    "navy": (26, 38, 68),
-    "navy2": (18, 26, 46),
-    "teal": (0, 128, 128),
-    "gold": (198, 158, 40),
-    "green": (0, 110, 70),
-}
 WHITE = (255, 255, 255)
+PAPER = (250, 247, 240)
+INK = (18, 18, 18)
+SOFT = (110, 110, 110)
+RED = (178, 34, 34)
+NAVY = (16, 32, 64)
+NAVY2 = (24, 44, 84)
+GOLD = (255, 204, 0)
+SKY = (135, 190, 220)
+EARTH = (122, 74, 26)
+
+PAL = {"paper": PAPER, "ink": INK, "soft": SOFT, "red": RED,
+       "navy": NAVY, "navy2": NAVY2, "gold": GOLD, "white": WHITE}
+
+sheet = Image.new("RGB", (W, H), PAPER)
+pen = ImageDraw.Draw(sheet)
 
 
 def load(name, size):
-    path = os.path.join(BASE, "fonts", name)
-    if os.path.exists(path):
-        return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
+    return ImageFont.truetype(os.path.join(BASE, "fonts", name), size)
 
 
-EYEBROW = load("DejaVuSans-Bold.ttf", 10)
-MAST = load("DejaVuSerif-Bold.ttf", 42)
+TOP = load("DejaVuSans-Bold.ttf", 9)
+MAST = load("DejaVuSerif-Bold.ttf", 46)
 LEDE = load("DejaVuSerif.ttf", 13)
 STAT_N = load("DejaVuSerif-Bold.ttf", 22)
 STAT_L = load("DejaVuSans.ttf", 8)
 REG_L = load("DejaVuSans-Bold.ttf", 9)
-HERO_T = load("DejaVuSerif-Bold.ttf", 20)
-MED_T = load("DejaVuSerif-Bold.ttf", 13)
-KICK = load("DejaVuSans-Bold.ttf", 10)
-KICK_S = load("DejaVuSans-Bold.ttf", 8)
-BODY = load("DejaVuSans.ttf", 11)
-BODY_S = load("DejaVuSans.ttf", 10)
-SRC = load("DejaVuSans-Bold.ttf", 8)
-MARK = load("DejaVuSans-Bold.ttf", 7)
 SECT = load("DejaVuSans-Bold.ttf", 11)
-NUM = load("DejaVuSans-Bold.ttf", 12)
-NUM_S = load("DejaVuSans-Bold.ttf", 10)
+HERO_T = load("DejaVuSerif-Bold.ttf", 20)
+HERO_B = load("DejaVuSans.ttf", 11)
+HERO_G = load("DejaVuSans-Bold.ttf", 9)
+CAP = load("DejaVuSans-Bold.ttf", 8)
+MED_T = load("DejaVuSans-Bold.ttf", 11)
+MED_S = load("DejaVuSans.ttf", 8)
+MARK = load("DejaVuSans-Bold.ttf", 8)
 ALSO_N = load("DejaVuSans-Bold.ttf", 8)
 ALSO_B = load("DejaVuSans-Bold.ttf", 8)
 ALSO_T = load("DejaVuSans.ttf", 8)
-MAP_N = load("DejaVuSans-Bold.ttf", 10)
+MAP_N = load("DejaVuSans-Bold.ttf", 8)
+MAP_C = load("DejaVuSans.ttf", 8)
 FOOT = load("DejaVuSans.ttf", 8)
-MAP_C = load("DejaVuSans.ttf", 9)
-CAP = load("DejaVuSans-Bold.ttf", 8)
-
-sheet = Image.new("RGB", (W, H), PAL["paper"])
-pen = ImageDraw.Draw(sheet)
 
 
-def wrap(text, font, maxw):
-    """Split text into lines that fit maxw in font."""
-    out, cur = [], ""
-    for word in text.split():
-        trial = (cur + " " + word).strip()
-        if pen.textlength(trial, font=font) <= maxw:
-            cur = trial
+def wrap(text, font, width):
+    words = text.split()
+    lines, cur = [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if pen.textlength(t, font=font) <= width or not cur:
+            cur = t
         else:
-            if cur:
-                out.append(cur)
-            cur = word
+            lines.append(cur)
+            cur = w
     if cur:
-        out.append(cur)
-    return out
+        lines.append(cur)
+    return lines
 
 
-def draw_lines(x, y, lines, font, fill, leading):
-    """Draw lines top to bottom, return the y after the last."""
-    for line in lines:
-        pen.text((x, y), line, font=font, fill=fill)
-        y += leading
+def draw_lines(x, y, lines, font, fill, lh):
+    for ln in lines:
+        pen.text((x, y), ln, font=font, fill=fill)
+        y += lh
     return y
 
 
-def disc(cx, cy, r, label, font):
-    """A red numbered disc with a white number."""
-    pen.ellipse([cx - r, cy - r, cx + r, cy + r], fill=PAL["red"])
-    box = pen.textbbox((0, 0), label, font=font)
-    tw = box[2] - box[0]
-    th = box[3] - box[1]
-    pen.text((cx - tw / 2 - box[0], cy - th / 2 - box[1]), label,
-             font=font, fill=WHITE)
-
-
-def hline(y, weight=1, color=None):
-    pen.line([M, y, W - M, y], fill=color or PAL["line"], width=weight)
+def hline(y, color=INK, width=1):
+    pen.line([(M, y), (W - M, y)], fill=color, width=width)
 
 
 def mark(x, y, text):
-    """Small outlined status mark (CONFIRMED / REPORTED / CLAIM)."""
-    col = {"CONFIRMED": PAL["green"], "REPORTED": PAL["navy"],
-           "CLAIM": PAL["red"], "ONGOING": PAL["gold"]}.get(text,
-                                                            PAL["navy"])
     tw = pen.textlength(text, font=MARK)
-    pen.rectangle([x, y, x + tw + 8, y + 11], outline=col, width=1)
-    pen.text((x + 4, y + 2), text, font=MARK, fill=col)
-    return tw + 8
+    pad = 4
+    pen.rectangle([x, y, x + tw + 2 * pad, y + 13],
+                  outline=RED, width=1)
+    pen.text((x + pad, y + 2), text, font=MARK, fill=RED)
+    return tw + 2 * pad
+
+
+def disc(x, y, r, label, font):
+    pen.ellipse([x - r, y - r, x + r, y + r], fill=RED)
+    tw = pen.textlength(label, font=font)
+    th = pen.textlength("8", font=font)
+    pen.text((x - tw / 2, y - th / 2 - 1), label, font=font, fill=WHITE)
 
 
 def masthead():
-    pen.text((M, 10), "THE WORLD IN ONE DAY", font=EYEBROW,
-             fill=PAL["ink"])
-    right = "35 STORIES \u00b7 THURSDAY'S NEWS, ONE PAGE"
-    pen.text((W - M - pen.textlength(right, font=EYEBROW), 10),
-             right, font=EYEBROW, fill=PAL["ink"])
-    hline(28, weight=2, color=PAL["ink"])
-    title = "Thursday 26 November 2026"
-    tw = pen.textlength(title, font=MAST)
-    pen.text(((W - tw) / 2, 34), title, font=MAST, fill=PAL["ink"])
-    lede = ("EU fights over \u20ac45bn Ukraine loan \u00b7 Kim widens nuclear "
-            "deployment \u00b7 Ukraine hits Russian airbase")
-    lw = pen.textlength(lede, font=LEDE)
-    pen.text(((W - lw) / 2, 84), lede, font=LEDE, fill=PAL["red"])
-    hline(102)
+    pen.text((M, 10), "THE WORLD IN ONE DAY", font=TOP, fill=INK)
+    meta = "35 STORIES \u00b7 THURSDAY'S NEWS, ONE PAGE"
+    pen.text((W - M - pen.textlength(meta, font=TOP), 10),
+             meta, font=TOP, fill=INK)
+    hline(28)
+    date = "THURSDAY 26 NOVEMBER 2026"
+    tw = pen.textlength(date, font=MAST)
+    pen.text(((W - tw) / 2, 38), date, font=MAST, fill=INK)
+    lede = "EU loan row \u00b7 Kim's nuclear order \u00b7 five jets hit at Savasleyka"
+    tw = pen.textlength(lede, font=LEDE)
+    pen.text(((W - tw) / 2, 92), lede, font=LEDE, fill=RED)
+    return 110
 
 
 def stat_band():
-    pen.rectangle([M, 110, W - M, 162], fill=PAL["navy2"])
+    pen.rectangle([M, 110, W - M, 162], fill=NAVY2)
     stats = [
         ("\u20ac45B", "EU loan for Ukraine argued over in Brussels"),
         ("5", "jets damaged at Russia's Savasleyka airbase"),
@@ -150,7 +126,7 @@ def stat_band():
     ]
     xs = [M + 10, 186, 348, 510, 672, 834]
     for (num, lab), x in zip(stats, xs):
-        pen.text((x, 116), num, font=STAT_N, fill=(255, 204, 0))
+        pen.text((x, 116), num, font=STAT_N, fill=GOLD)
         draw_lines(x, 142, wrap(lab, STAT_L, 146), STAT_L,
                    (220, 220, 220), 10)
     return 168
@@ -176,113 +152,74 @@ def region_bar(y):
     return y + 16
 
 
-# ---------------- HERO ART (312x110) ----------------
-def art_eu(w, h):
-    s = Image.new("RGB", (w, h), (0, 51, 153))
-    q = ImageDraw.Draw(s)
-    # circle of gold stars, left
-    cx, cy, r = 62, 55, 32
-    for k in range(12):
-        a = math.radians(k * 30 - 90)
-        sx, sy = cx + r * math.cos(a), cy + r * math.sin(a)
-        q.ellipse([sx - 3, sy - 3, sx + 3, sy + 3], fill=(255, 204, 0))
-    # parliament arc, bottom right
-    q.arc([w - 150, h - 46, w - 10, h + 30], start=180, end=360,
-          fill=(255, 204, 0), width=3)
-    for kx in range(5):
-        bx = w - 132 + kx * 28
-        q.rectangle([bx, h - 26, bx + 8, h - 10], fill=(255, 204, 0))
-    q.text((120, 22), "\u20ac45bn", font=load("DejaVuSerif-Bold.ttf", 30),
-           fill=WHITE)
-    q.text((122, 58), "FOR UKRAINE", font=load("DejaVuSans-Bold.ttf", 12),
-           fill=(255, 204, 0))
-    q.rectangle([w - 122, 6, w - 6, 22], fill=PAL["red"])
-    q.text((w - 116, 9), "BRUSSELS SUMMIT",
-           font=load("DejaVuSans-Bold.ttf", 8), fill=WHITE)
-    return s
+# ---------------- HERO ART (312x92) ----------------
+
+def art_eu(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=NAVY)
+    pen.polygon([(x + 30, y + 34), (x + 90, y + 14), (x + 150, y + 34)],
+                fill=WHITE)
+    for cx in (44, 74, 104, 134):
+        pen.rectangle([x + cx, y + 36, x + cx + 8, y + 70], fill=WHITE)
+    pen.rectangle([x + 30, y + 70, x + 150, y + 76], fill=WHITE)
+    pen.ellipse([x + 218, y + 16, x + 282, y + 80], fill=GOLD)
+    pen.text((x + 238, y + 28), "\u20ac", font=load("DejaVuSerif-Bold.ttf", 34),
+             fill=NAVY)
+    for sx in range(0, 7):
+        pen.ellipse([x + 170 + sx * 18, y + 78, x + 176 + sx * 18, y + 84],
+                    fill=GOLD)
 
 
-def art_nuke(w, h):
-    s = Image.new("RGB", (w, h), (28, 28, 32))
-    q = ImageDraw.Draw(s)
-    # range rings, left
-    for rr in (34, 24, 14):
-        q.ellipse([56 - rr, 55 - rr, 56 + rr, 55 + rr],
-                  outline=(90, 90, 110), width=1)
-    # radiation trefoil
-    cx, cy = 56, 55
-    q.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=(255, 204, 0))
-    for ang in (90, 210, 330):
-        q.pieslice([cx - 22, cy - 22, cx + 22, cy + 22],
-                   start=ang - 28, end=ang + 28, fill=(255, 204, 0))
-    q.ellipse([cx - 11, cy - 11, cx + 11, cy + 11], fill=(28, 28, 32))
-    q.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=(255, 204, 0))
-    # missile rising, right
-    q.polygon([(w - 66, 12), (w - 54, 28), (w - 66, 74), (w - 78, 28)],
-              fill=(205, 205, 205))
-    q.polygon([(w - 78, 28), (w - 90, 46), (w - 78, 40)],
-              fill=(150, 150, 150))
-    q.polygon([(w - 54, 28), (w - 42, 46), (w - 54, 40)],
-              fill=(150, 150, 150))
-    q.polygon([(w - 72, 74), (w - 60, 74), (w - 66, h - 4)],
-              fill=(255, 120, 0))
-    q.text((120, 20), "TACTICAL", font=load("DejaVuSans-Bold.ttf", 13),
-           fill=WHITE)
-    q.text((120, 38), "DEPLOYMENT", font=load("DejaVuSans-Bold.ttf", 13),
-           fill=(255, 204, 0))
-    q.rectangle([w - 122, 6, w - 6, 22], fill=PAL["red"])
-    q.text((w - 116, 9), "TACTICAL NUKES",
-           font=load("DejaVuSans-Bold.ttf", 8), fill=WHITE)
-    return s
+def art_nuke(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(10, 16, 34))
+    for sx, sy in ((20, 12), (60, 26), (110, 10), (160, 22), (210, 12),
+                   (260, 28), (290, 14), (90, 40), (180, 38)):
+        pen.ellipse([x + sx, y + sy, x + sx + 2, y + sy + 2], fill=WHITE)
+    pen.polygon([(x + 150, y + 78), (x + 176, y + 22), (x + 190, y + 78)],
+                fill=(220, 220, 220))
+    pen.polygon([(x + 176, y + 22), (x + 184, y + 40), (x + 168, y + 40)],
+                fill=RED)
+    pen.polygon([(x + 158, y + 78), (x + 182, y + 78), (x + 170, y + 92)],
+                fill=(255, 140, 0))
+    pen.rectangle([x, y + 84, x + w, y + h], fill=(40, 48, 40))
+    for sx in (30, 70, 250, 285):
+        pen.ellipse([x + sx, y + 76, x + sx + 14, y + 86], fill=(140, 140, 140))
 
 
-def art_airbase(w, h):
-    s = Image.new("RGB", (w, h), (46, 62, 92))
-    q = ImageDraw.Draw(s)
-    # dusk bands
-    q.rectangle([0, 0, w, 26], fill=(70, 60, 90))
-    q.rectangle([0, 26, w, 52], fill=(150, 90, 60))
-    # runway, diagonal
-    q.polygon([(0, h - 12), (w, 34), (w, 50), (0, h)], fill=(18, 18, 18))
-    for k in range(6):
-        q.rectangle([22 + k * 48, h - 24 - k * 7, 46 + k * 48,
-                     h - 20 - k * 7], fill=WHITE)
-    # jet silhouette on the runway
-    jx, jy = 118, 66
-    q.polygon([(jx - 34, jy), (jx + 30, jy - 6), (jx + 44, jy),
-               (jx + 30, jy + 6)], fill=(185, 185, 185))
-    q.polygon([(jx - 10, jy - 4), (jx + 6, jy - 18), (jx + 10, jy - 4)],
-              fill=(185, 185, 185))
-    q.polygon([(jx - 10, jy + 4), (jx + 6, jy + 18), (jx + 10, jy + 4)],
-              fill=(185, 185, 185))
-    # blast flash behind the jet
-    for ang in range(0, 360, 45):
-        a = math.radians(ang)
-        q.line([(jx - 40, jy), (jx - 40 + 16 * math.cos(a),
-                                 jy + 16 * math.sin(a))],
-               fill=(255, 120, 0), width=2)
-    q.ellipse([jx - 46, jy - 6, jx - 34, jy + 6], fill=(255, 220, 0))
-    q.rectangle([w - 122, 6, w - 6, 22], fill=PAL["red"])
-    q.text((w - 116, 9), "5 JETS DAMAGED",
-           font=load("DejaVuSans-Bold.ttf", 8), fill=WHITE)
-    return s
+def art_airbase(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=SKY)
+    pen.polygon([(x + 150, y + 92), (x + 312, y + 92), (x + 250, y + 44),
+                 (x + 190, y + 44)], fill=(120, 120, 120))
+    pen.rectangle([x + 18, y + 40, x + 120, y + 92], fill=(52, 52, 52))
+    pen.ellipse([x + 18, y + 22, x + 120, y + 58], fill=(52, 52, 52))
+    pen.polygon([(x + 200, y + 60), (x + 258, y + 60), (x + 236, y + 44),
+                 (x + 224, y + 60)], fill=(40, 40, 40))
+    pen.polygon([(x + 210, y + 76), (x + 268, y + 76), (x + 246, y + 62),
+                 (x + 234, y + 76)], fill=(70, 70, 70))
+    for sx, sy, r in ((150, 30, 9), (164, 22, 12), (180, 32, 8)):
+        pen.ellipse([x + sx - r, y + sy - r, x + sx + r, y + sy + r],
+                    fill=(200, 200, 200))
+    pen.polygon([(x + 150, y + 18), (x + 156, y + 30), (x + 168, y + 30),
+                 (x + 158, y + 38), (x + 162, y + 50), (x + 150, y + 42),
+                 (x + 138, y + 50), (x + 142, y + 38), (x + 132, y + 30),
+                 (x + 144, y + 30)], fill=(255, 140, 0))
 
 
 def heroes(top):
+    arts = [art_eu, art_nuke, art_airbase]
     stories = [
-        dict(art=art_eu, cap="BRUSSELS \u00b7 \u20ac45BN LOAN ROW",
+        dict(cap="BRUSSELS \u00b7 \u20ac45BN LOAN ROW",
              tag="BRUSSELS \u00b7 EUROPE",
              title="EU leaders clash over \u20ac45bn Ukraine loan",
              body="Leaders meet to bridge splits over a \u20ac45bn loan for "
                   "Ukraine in 2027 and the 2028-2034 budget.",
              src="Reuters, AFP", mark="CONFIRMED"),
-        dict(art=art_nuke, cap="PYONGYANG \u00b7 NUCLEAR WARNING",
+        dict(cap="PYONGYANG \u00b7 NUCLEAR WARNING",
              tag="PYONGYANG \u00b7 ASIA",
              title="Kim orders wider tactical nuclear deployment",
              body="Kim Jong Un says the North should deploy tactical nuclear "
                   "arms across multiple domains, state media says.",
              src="KCNA, Reuters", mark="REPORTED"),
-        dict(art=art_airbase, cap="SAVASLEYKA \u00b7 AIRBASE HIT",
+        dict(cap="SAVASLEYKA \u00b7 AIRBASE HIT",
              tag="NIZHNY NOVGOROD \u00b7 WAR",
              title="Ukraine damages five jets at Russian airbase",
              body="Kyiv says it hit Savasleyka airbase east of Moscow, "
@@ -291,278 +228,252 @@ def heroes(top):
     ]
     hw, gap = 312, 16
     xs = [M, M + hw + gap, M + 2 * (hw + gap)]
-    img_y, img_h = top, 92
-    wrapped = [(wrap(s["title"], HERO_T, hw),
-                wrap(s["body"], BODY, hw)) for s in stories]
-    head_lines = max(len(t) for t, b in wrapped)
-    body_lines = max(len(b) for t, b in wrapped)
+    bottom = top
     for i, s in enumerate(stories):
         x = xs[i]
-        sheet.paste(s["art"](hw, img_h), (x, img_y))
-        pen.rectangle([x, img_y + img_h - 16, x + hw, img_y + img_h],
-                      fill=PAL["navy2"])
-        cw = pen.textlength(s["cap"], font=CAP)
-        pen.text((x + (hw - cw) / 2, img_y + img_h - 13), s["cap"],
-                 font=CAP, fill=WHITE)
-        ky = img_y + img_h + 6
-        disc(x + 11, ky + 11, 11, str(i + 1), NUM)
-        pen.text((x + 26, ky + 2), s["tag"], font=KICK, fill=PAL["red"])
-        hy = ky + 22
-        tl, bl = wrapped[i]
-        draw_lines(x, hy, tl, HERO_T, PAL["ink"], 22)
-        dy = hy + head_lines * 22 + 6
-        draw_lines(x, dy, bl, BODY, PAL["soft"], 12)
-        sy = dy + body_lines * 12 + 6
-        pen.text((x, sy), "SOURCE: " + s["src"], font=SRC,
-                 fill=PAL["soft"])
-        mark(x + 150, sy - 1, s["mark"])
-    end = hy + head_lines * 22 + 6 + body_lines * 12 + 6 + 12
-    hline(end + 8)
-    return end
-
-# ---------------- MEDIUM ART (232x48 strips) ----------------
-def ic_sat(w, h):
-    s = Image.new("RGB", (w, h), (12, 12, 26))
-    q = ImageDraw.Draw(s)
-    q.ellipse([20, 6, 212, 66], outline=(70, 70, 110), width=1)
-    q.rectangle([96, 18, 128, 30], fill=(200, 200, 200))
-    q.rectangle([64, 22, 96, 28], fill=(0, 128, 128))
-    q.rectangle([128, 22, 160, 28], fill=(0, 128, 128))
-    q.ellipse([176, 18, 188, 30], fill=(255, 204, 0))
-    for sx, sy in ((30, 10), (44, 34), (200, 12)):
-        q.ellipse([sx, sy, sx + 2, sy + 2], fill=WHITE)
-    return s
+        arts[i](x, top, hw, 92)
+        y = top + 92 + 6
+        pen.text((x, y), s["cap"], font=CAP, fill=SOFT)
+        y += 12
+        pen.text((x, y), s["tag"], font=HERO_G, fill=RED)
+        y += 13
+        y = draw_lines(x, y, wrap(s["title"], HERO_T, hw), HERO_T, INK, 22)
+        y = draw_lines(x, y + 2, wrap(s["body"], HERO_B, hw), HERO_B, INK, 13)
+        y += 4
+        pen.text((x, y), s["src"], font=MED_S, fill=SOFT)
+        tw = pen.textlength(s["src"], font=MED_S)
+        mark(x + tw + 8, y - 2, s["mark"])
+        bottom = max(bottom, y + 14)
+    return bottom
 
 
-def ic_oil(w, h):
-    s = Image.new("RGB", (w, h), (20, 20, 20))
-    q = ImageDraw.Draw(s)
-    q.polygon([(116, 6), (132, 24), (126, 36), (106, 36), (100, 24)],
-              fill=(255, 220, 0))
-    q.text((142, 14), "$10bn", font=load("DejaVuSans-Bold.ttf", 13),
-           fill=WHITE)
-    q.rectangle([28, 38, 88, 44], fill=(120, 120, 120))
-    q.rectangle([52, 30, 64, 38], fill=(120, 120, 120))
-    return s
+# ---------------- MEDIUM SCENES (232x52, flat illustration) ----------------
+
+def scene_sat(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=NAVY)
+    for sx, sy in ((14, 8), (52, 16), (96, 6), (150, 12), (196, 8), (220, 20)):
+        pen.ellipse([x + sx, y + sy, x + sx + 2, y + sy + 2], fill=WHITE)
+    pen.ellipse([x + 8, y + 6, x + 224, y + 66], outline=GOLD, width=1)
+    pen.rectangle([x + 104, y + 20, x + 128, y + 32], fill=WHITE)
+    pen.rectangle([x + 84, y + 23, x + 104, y + 29], fill=(90, 140, 200))
+    pen.rectangle([x + 128, y + 23, x + 148, y + 29], fill=(90, 140, 200))
+    pen.line([(x + 104, y + 32), (x + 96, y + 44)], fill=GOLD, width=2)
 
 
-def ic_mine(w, h):
-    s = Image.new("RGB", (w, h), (60, 40, 20))
-    q = ImageDraw.Draw(s)
-    q.polygon([(40, 6), (192, 6), (206, 42), (26, 42)], fill=(120, 100, 60))
-    q.rectangle([96, 12, 136, 42], fill=(30, 30, 30))
-    q.ellipse([108, 18, 124, 30], fill=(255, 220, 0))
-    q.rectangle([140, 36, 200, 42], fill=(90, 75, 45))
-    return s
+def scene_oil(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(216, 228, 238))
+    pen.polygon([(x + 60, y + 52), (x + 100, y + 52), (x + 88, y + 10),
+                 (x + 72, y + 10)], fill=(60, 60, 60))
+    pen.line([(x + 60, y + 52), (x + 100, y + 52)], fill=(60, 60, 60),
+             width=2)
+    pen.polygon([(x + 76, y + 14), (x + 84, y + 14), (x + 80, y + 30)],
+                fill=(30, 30, 30))
+    pen.ellipse([x + 150, y + 8, x + 190, y + 48], fill=(20, 20, 20))
+    pen.ellipse([x + 158, y + 18, x + 182, y + 38], fill=GOLD)
+    pen.text((x + 164, y + 22), "$", font=load("DejaVuSans-Bold.ttf", 12),
+             fill=(20, 20, 20))
+    pen.text((x + 192, y + 26), "10B", font=load("DejaVuSans-Bold.ttf", 14),
+             fill=RED)
 
 
-def ic_plug(w, h):
-    s = Image.new("RGB", (w, h), (232, 224, 200))
-    q = ImageDraw.Draw(s)
-    q.rectangle([96, 8, 128, 26], fill=(60, 60, 60))
-    q.line([(102, 26), (102, 40)], fill=(60, 60, 60), width=4)
-    q.line([(122, 26), (122, 40)], fill=(60, 60, 60), width=4)
-    q.text((136, 14), "5-4", font=load("DejaVuSans-Bold.ttf", 15),
-           fill=PAL["red"])
-    return s
+def scene_mine(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(150, 110, 70))
+    pen.rectangle([x, y, x + w, y + 18], fill=(110, 78, 46))
+    pen.ellipse([x + 78, y + 10, x + 154, y + 66], fill=(30, 22, 14))
+    pen.rectangle([x + 78, y + 38, x + 154, y + 52], fill=(30, 22, 14))
+    pen.rectangle([x, y + 40, x + w, y + h], fill=(40, 110, 170))
+    for wx in (0, 58, 116, 174):
+        pen.ellipse([x + wx, y + 38, x + wx + 58, y + 50], fill=(90, 160, 210))
+    pen.rectangle([x + 8, y + 8, x + 46, y + 26], fill=RED)
+    pen.text((x + 12, y + 11), "13", font=load("DejaVuSans-Bold.ttf", 12),
+             fill=WHITE)
 
 
-def ic_vote(w, h):
-    s = Image.new("RGB", (w, h), (178, 34, 41))
-    q = ImageDraw.Draw(s)
-    q.rectangle([76, 10, 148, 36], fill=WHITE)
-    q.line([(86, 24), (100, 32), (126, 14)], fill=PAL["red"], width=4)
-    q.text((154, 14), "SUN", font=load("DejaVuSans-Bold.ttf", 13),
-           fill=WHITE)
-    return s
+def scene_court(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(232, 228, 220))
+    pen.polygon([(x + 60, y + 10), (x + 116, y + 26), (x + 60, y + 26)],
+                fill=(70, 70, 70))
+    for cx in (66, 84, 102, 120):
+        pen.rectangle([x + cx, y + 28, x + cx + 6, y + 46], fill=(70, 70, 70))
+    pen.rectangle([x + 60, y + 46, x + 132, y + 50], fill=(70, 70, 70))
+    pen.rectangle([x + 160, y + 12, x + 216, y + 36], fill=RED)
+    pen.text((x + 168, y + 17), "5-4", font=load("DejaVuSans-Bold.ttf", 14),
+             fill=WHITE)
 
 
-def ic_tariff(w, h):
-    s = Image.new("RGB", (w, h), (232, 224, 200))
-    q = ImageDraw.Draw(s)
-    q.text((76, 8), "15%", font=load("DejaVuSans-Bold.ttf", 18),
-           fill=PAL["red"])
-    q.line([(28, 38), (200, 38)], fill=PAL["red"], width=2)
-    q.polygon([(194, 32), (210, 38), (194, 44)], fill=PAL["red"])
-    return s
+def scene_vote(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(220, 232, 240))
+    pen.rectangle([x + 76, y + 22, x + 156, y + 50], fill=(0, 74, 137))
+    pen.rectangle([x + 96, y + 24, x + 136, y + 28], fill=(20, 20, 20))
+    pen.rectangle([x + 92, y + 6, x + 140, y + 26], fill=WHITE)
+    pen.line([(x + 100, y + 16), (x + 110, y + 24), (x + 132, y + 8)],
+             fill=(0, 140, 60), width=3)
+    pen.ellipse([x + 170, y + 10, x + 206, y + 46], fill=GOLD)
+    pen.text((x + 180, y + 18), "\u2713", font=load("DejaVuSans-Bold.ttf", 20),
+             fill=(0, 100, 40))
 
 
-def ic_blast(w, h):
-    s = Image.new("RGB", (w, h), (40, 40, 40))
-    q = ImageDraw.Draw(s)
-    for ang in range(0, 360, 45):
-        a = math.radians(ang)
-        q.line([(116, 24), (116 + 18 * math.cos(a),
-                             24 + 18 * math.sin(a))],
-               fill=(255, 120, 0), width=3)
-    q.ellipse([108, 16, 124, 32], fill=(255, 220, 0))
-    return s
+def scene_ship(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(150, 190, 220))
+    pen.rectangle([x, y + 36, x + w, y + h], fill=(30, 90, 150))
+    for cx, col in ((30, (200, 60, 60)), (70, (60, 140, 80)),
+                    (110, (200, 160, 40)), (150, (60, 100, 180))):
+        pen.rectangle([x + cx, y + 14, x + cx + 36, y + 36], fill=col)
+    pen.rectangle([x + 186, y + 10, x + 224, y + 34], fill=RED)
+    pen.text((x + 192, y + 14), "15%", font=load("DejaVuSans-Bold.ttf", 12),
+             fill=WHITE)
 
 
-def ic_ban(w, h):
-    s = Image.new("RGB", (w, h), (200, 210, 225))
-    q = ImageDraw.Draw(s)
-    q.ellipse([88, 6, 144, 42], fill=WHITE, outline=PAL["red"], width=4)
-    q.line([(96, 36), (136, 12)], fill=PAL["red"], width=4)
-    return s
+def scene_blast(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(240, 220, 200))
+    pen.polygon([(x + 116, y + 4), (x + 124, y + 18), (x + 140, y + 18),
+                 (x + 128, y + 28), (x + 134, y + 42), (x + 116, y + 34),
+                 (x + 98, y + 42), (x + 104, y + 28), (x + 92, y + 18),
+                 (x + 108, y + 18)], fill=(255, 140, 0))
+    pen.ellipse([x + 106, y + 20, x + 126, y + 40], fill=(255, 200, 80))
+    pen.rectangle([x + 20, y + 40, x + 90, y + 48], fill=(220, 220, 220))
+    pen.rectangle([x + 20, y + 40, x + 90, y + 44], fill=RED)
+    pen.rectangle([x + 160, y + 40, x + 220, y + 48], fill=(220, 220, 220))
+    pen.rectangle([x + 160, y + 40, x + 220, y + 44], fill=RED)
 
 
-def ic_smoke(w, h):
-    s = Image.new("RGB", (w, h), (120, 120, 120))
-    q = ImageDraw.Draw(s)
-    q.ellipse([76, 8, 106, 30], fill=(220, 220, 220))
-    q.ellipse([98, 16, 128, 38], fill=(200, 200, 200))
-    q.ellipse([122, 8, 146, 28], fill=(220, 220, 220))
-    return s
+def scene_ban(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(238, 238, 238))
+    pen.polygon([(x + 70, y + 14), (x + 130, y + 26), (x + 70, y + 38)],
+                fill=(90, 90, 90))
+    pen.rectangle([x + 60, y + 18, x + 72, y + 34], fill=(60, 60, 60))
+    pen.rectangle([x + 52, y + 34, x + 64, y + 48], fill=(60, 60, 60))
+    pen.ellipse([x + 150, y + 6, x + 204, y + 46], outline=RED, width=4)
+    pen.line([(x + 154, y + 42), (x + 200, y + 10)], fill=RED, width=4)
 
 
-def ic_tech(w, h):
-    s = Image.new("RGB", (w, h), (0, 100, 60))
-    q = ImageDraw.Draw(s)
-    q.rectangle([88, 10, 136, 36], fill=WHITE)
-    q.rectangle([100, 18, 124, 30], fill=(0, 100, 60))
-    q.text((142, 14), "LAW", font=load("DejaVuSans-Bold.ttf", 13),
-           fill=WHITE)
-    return s
+def scene_sanaa(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(210, 200, 180))
+    for bx, bh in ((10, 26), (40, 34), (72, 22), (104, 30), (136, 20),
+                   (168, 28), (200, 24)):
+        pen.rectangle([x + bx, y + 52 - bh, x + bx + 24, y + 52],
+                      fill=(70, 66, 60))
+    for sx, sy, r in ((150, 16, 12), (168, 10, 15), (186, 18, 10)):
+        pen.ellipse([x + sx - r, y + sy - r, x + sx + r, y + sy + r],
+                    fill=(230, 120, 40))
+    pen.ellipse([x + 156, y + 12, x + 176, y + 32], fill=(255, 190, 90))
 
 
-def ic_chart(w, h):
-    s = Image.new("RGB", (w, h), (16, 16, 28))
-    q = ImageDraw.Draw(s)
-    q.line([(40, 38), (88, 24), (136, 30), (192, 10)], fill=(255, 60, 60),
-           width=4)
-    q.polygon([(184, 6), (198, 10), (190, 18)], fill=(255, 60, 60))
-    return s
+def scene_tech(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(225, 230, 235))
+    pen.rectangle([x + 60, y + 10, x + 150, y + 40], fill=(30, 30, 30))
+    pen.rectangle([x + 66, y + 15, x + 144, y + 35], fill=(120, 190, 240))
+    pen.rectangle([x + 50, y + 40, x + 160, y + 46], fill=(30, 30, 30))
+    pen.polygon([(x + 180, y + 12), (x + 196, y + 12), (x + 188, y + 34),
+                 (x + 178, y + 40), (x + 172, y + 28)], fill=(120, 80, 40))
+    pen.rectangle([x + 176, y + 38, x + 210, y + 44], fill=(120, 80, 40))
+    pen.ellipse([x + 30, y + 12, x + 52, y + 34], outline=(0, 100, 160),
+                width=3)
 
 
-def ic_gavel(w, h):
-    s = Image.new("RGB", (w, h), (200, 210, 225))
-    q = ImageDraw.Draw(s)
-    q.rectangle([80, 12, 140, 20], fill=(120, 80, 40))
-    q.rectangle([106, 20, 112, 34], fill=(120, 80, 40))
-    q.rectangle([92, 34, 126, 38], fill=(120, 80, 40))
-    q.text((146, 12), "1A", font=load("DejaVuSans-Bold.ttf", 13),
-           fill=PAL["red"])
-    return s
+def scene_chip(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(20, 90, 60))
+    for px in range(0, 5):
+        pen.rectangle([x + 96 + px * 12, y + 6, x + 100 + px * 12, y + 12],
+                      fill=GOLD)
+        pen.rectangle([x + 96 + px * 12, y + 40, x + 100 + px * 12, y + 46],
+                      fill=GOLD)
+    pen.rectangle([x + 92, y + 12, x + 148, y + 40], fill=(20, 20, 20))
+    pen.rectangle([x + 102, y + 20, x + 138, y + 32], fill=(40, 120, 80))
+    pen.line([(x + 180, y + 12), (x + 180, y + 34), (x + 172, y + 26)],
+             fill=RED, width=3)
+    pen.line([(x + 180, y + 12), (x + 180, y + 34), (x + 188, y + 26)],
+             fill=RED, width=3)
+    pen.polygon([(x + 172, y + 34), (x + 188, y + 34), (x + 180, y + 46)],
+                fill=RED)
+
+
+def scene_tv(x, y, w, h):
+    pen.rectangle([x, y, x + w, y + h], fill=(235, 230, 225))
+    pen.rectangle([x + 56, y + 8, x + 150, y + 40], fill=(20, 20, 20))
+    pen.rectangle([x + 62, y + 13, x + 144, y + 35], fill=(90, 140, 200))
+    pen.rectangle([x + 96, y + 40, x + 110, y + 48], fill=(20, 20, 20))
+    pen.rectangle([x + 170, y + 14, x + 210, y + 22], fill=(120, 80, 40))
+    pen.rectangle([x + 186, y + 22, x + 194, y + 44], fill=(120, 80, 40))
+    pen.rectangle([x + 176, y + 44, x + 204, y + 48], fill=(120, 80, 40))
 
 
 def medium_grid(top):
-    icons = [ic_sat, ic_oil, ic_mine, ic_plug, ic_vote, ic_tariff,
-             ic_blast, ic_ban, ic_smoke, ic_tech, ic_chart, ic_gavel]
+    pen.text((M, top), "TWELVE MORE STORIES", font=SECT, fill=INK)
+    pen.rectangle([M, top + 14, W - M, top + 16], fill=RED)
+    scenes = [scene_sat, scene_oil, scene_mine, scene_court, scene_vote,
+              scene_ship, scene_blast, scene_ban, scene_sanaa, scene_tech,
+              scene_chip, scene_tv]
     stories = [
         ("WASHINGTON \u00b7 SPACE",
-         "FCC clears SpaceX to launch 1m satellites",
-         "The FCC clears a million satellites for orbital data centres, "
-         "a first of its kind.", "FCC", "CONFIRMED"),
+         "FCC clears SpaceX to launch 1m satellites", "FCC", "CONFIRMED"),
         ("MOSCOW \u00b7 ENERGY",
-         "US-led group to buy LUKOIL's global assets",
-         "A US-led group buys LUKOIL's global energy assets in a $10bn "
-         "securities swap.", "Reuters", "REPORTED"),
+         "US-led group to buy LUKOIL's global assets", "Reuters", "REPORTED"),
         ("BOGOR \u00b7 DISASTER",
-         "13 miners trapped in flooded gold mine",
-         "Rescuers race to reach 13 miners trapped in a flooded illegal "
-         "gold mine.", "AFP", "REPORTED"),
+         "13 miners trapped in flooded gold mine", "AFP", "REPORTED"),
         ("SAN JUAN \u00b7 ENERGY",
-         "Puerto Rico court cancels Luma power deal",
-         "Court votes 5-4 to cancel the Luma deal; officials get a year "
-         "to decide.", "AP", "CONFIRMED"),
+         "Puerto Rico court cancels Luma power deal", "AP", "CONFIRMED"),
         ("MADRID \u00b7 POLITICS",
-         "Spain heads to snap vote on Sunday",
-         "S\u00e1nchez calls an early vote after housing defeats; "
-         "conservatives lead the polls.", "Reuters", "CONFIRMED"),
+         "Spain heads to snap vote on Sunday", "Reuters", "CONFIRMED"),
         ("TAIPEI \u00b7 TRADE",
-         "US tariffs on Taiwan up to 15%, chips exempt",
-         "US proposes 15% tariffs on Taiwan, keeping 2,232 exemptions, "
-         "Taipei says.", "Reuters", "REPORTED"),
+         "US tariffs on Taiwan up to 15%, chips exempt", "Reuters", "REPORTED"),
         ("HASAKAH \u00b7 WAR",
-         "ISIL suicide attack kills two in Syria",
-         "A suicide bomber kills two and wounds five at a checkpoint in "
-         "north-eastern Syria.", "Reports", "REPORTED"),
+         "ISIL suicide attack kills two in Syria", "Reports", "REPORTED"),
         ("LUSAKA \u00b7 POLITICS",
-         "Zambia bans protest over term limits",
-         "Authorities ban a protest against a push to remove "
-         "presidential term limits.", "Reports", "REPORTED"),
+         "Zambia bans protest over term limits", "Reports", "REPORTED"),
         ("SANAA \u00b7 WAR",
-         "Blast hits Sanaa as coalition intercepts",
-         "A blast hits the Yemeni capital as the coalition intercepts "
-         "missiles and drones.", "Reports", "REPORTED"),
+         "Blast hits Sanaa as coalition intercepts", "Reports", "REPORTED"),
         ("CANBERRA \u00b7 TECH",
-         "Australia tightens rules on tech giants",
-         "Canberra passes a law tightening the rules on big tech "
-         "platforms.", "Reports", "CONFIRMED"),
+         "Australia tightens rules on tech giants", "Reports", "CONFIRMED"),
         ("SANTA CLARA \u00b7 MARKETS",
-         "S&P warns Nvidia rating could be cut",
-         "S&P warns Nvidia's rating could fall a notch over governance "
-         "risk.", "Reuters", "REPORTED"),
+         "S&P warns Nvidia rating could be cut", "Reuters", "REPORTED"),
         ("WASHINGTON \u00b7 COURTS",
-         "Judge blocks ABC licence review",
-         "A judge halts an early FCC review of ABC licences in a First "
-         "Amendment fight.", "AP", "CONFIRMED"),
+         "Judge blocks ABC licence review", "AP", "CONFIRMED"),
     ]
-    col_w, col_gap, row_gap = 232, 12, 8
-    wrapped = [(wrap(title, MED_T, col_w), wrap(body, BODY_S, col_w))
-               for (tag, title, body, src, mk) in stories]
-    y = top + 16
-    row_tops = []
+    col_w, col_gap, row_gap = 232, 12, 10
+    y = top + 22
     for r in range(3):
-        row_tops.append(y)
-        tallest = 0
+        row_bottom = y
         for c in range(4):
             i = r * 4 + c
-            tl, bl = wrapped[i]
-            tall = 32 + 6 + 11 + len(tl) * 14 + 3 + len(bl) * 11 + 12
-            tallest = max(tallest, tall)
-        y += tallest + row_gap
-    end = y - row_gap
-    for i, (tag, title, body, src, mk) in enumerate(stories):
-        r, c = divmod(i, 4)
-        x = M + c * (col_w + col_gap)
-        yy = row_tops[r]
-        sheet.paste(icons[i](col_w, 32), (x, yy))
-        ky = yy + 38
-        disc(x + 9, ky + 8, 9, str(i + 4), NUM_S)
-        pen.text((x + 22, ky), tag, font=KICK_S, fill=PAL["red"])
-        hy = ky + 14
-        tl, bl = wrapped[i]
-        draw_lines(x, hy, tl, MED_T, PAL["ink"], 14)
-        dy = hy + len(tl) * 14 + 3
-        draw_lines(x, dy, bl, BODY_S, PAL["soft"], 11)
-        sy = dy + len(bl) * 11 + 5
-        pen.text((x, sy), "SOURCE: " + src, font=SRC, fill=PAL["soft"])
-        mark(x + 120, sy - 1, mk)
-    hline(end + 8)
-    return end
+            x = M + c * (col_w + col_gap)
+            tag, title, src, mk = stories[i]
+            scenes[i](x, y, col_w, 52)
+            ty = y + 52 + 4
+            pen.text((x, ty), tag, font=HERO_G, fill=RED)
+            ty += 12
+            ty = draw_lines(x, ty, wrap(title, MED_T, col_w), MED_T, INK, 12)
+            ty += 3
+            pen.text((x, ty), src, font=MED_S, fill=SOFT)
+            tw = pen.textlength(src, font=MED_S)
+            mark(x + tw + 6, ty - 2, mk)
+            row_bottom = max(row_bottom, ty + 12)
+        y = row_bottom + row_gap
+    return y - row_gap
+
 
 # ---------------- BOTTOM: DOTTED MAP + ALSO ----------------
-def dotted_map(x0, y0, w, h):
-    """Turn the downsampled worldmap's land cells into dots."""
-    wm = Image.open(os.path.join(BASE, "worldmap.png")).convert("RGB")
-    small = wm.resize((150, 71), Image.LANCZOS)
-    sw, sh = small.size
-    px = small.load()
-    lat_top, lat_bot = 80.0, -60.0
-    r0 = int((90 - lat_top) / 180.0 * sh)
-    r1 = int((90 - lat_bot) / 180.0 * sh)
-    cols, rows = sw, r1 - r0
-    cw, ch = w / cols, h / rows
-    for yy in range(r0, r1):
-        for xx in range(sw):
-            r, g, b = px[xx, yy]
-            if r > 200 and g > 200 and b > 200:
-                cx = x0 + (xx + 0.5) * cw
-                cy = y0 + (yy - r0 + 0.5) * ch
-                pen.ellipse([cx - 1.1, cy - 1.1, cx + 1.1, cy + 1.1],
-                            fill=PAL["navy"])
-    return lat_top, lat_bot
+
+def dotted_map(x, y, w, h):
+    mp = Image.open(os.path.join(BASE, "worldmap.png")).convert("L")
+    mw, mh = mp.size
+    px = mp.load()
+    for sy in range(0, mh, 3):
+        for sx in range(0, mw, 3):
+            if px[sx, sy] < 128:
+                dx = x + sx / mw * w
+                dy = y + sy / mh * h
+                pen.ellipse([dx - 1, dy - 1, dx + 1, dy + 1],
+                            fill=(150, 150, 150))
+    return 84.0, -58.0
 
 
 def bottom(top):
-    pen.text((M, top), "WHERE IT HAPPENED", font=SECT, fill=PAL["ink"])
-    ax = 344
-    aw = 652
+    ax = M
+    aw = INNER
     pen.text((ax, top), "ALSO ON THURSDAY 26 NOVEMBER \u2014 20 MORE STORIES",
-             font=SECT, fill=PAL["ink"])
-    pen.rectangle([ax, top + 14, ax + aw, top + 16], fill=PAL["red"])
+             font=SECT, fill=INK)
+    pen.rectangle([ax, top + 14, ax + aw, top + 16], fill=RED)
     map_x, map_y, map_w, map_h = M, top + 22, 300, 92
     lat_top, lat_bot = dotted_map(map_x, map_y, map_w, map_h)
 
@@ -593,7 +504,7 @@ def bottom(top):
         disc(mx + dx, my + dy, 8, str(i), MAP_N)
     pen.text((map_x, map_y + map_h + 6),
              "Pins 1\u201315 mark the pictured stories.",
-             font=MAP_C, fill=PAL["soft"])
+             font=MAP_C, fill=SOFT)
 
     also = [
         ("STAVROPOL", "Drones hit Nevinnomyssk fertiliser plant.",
@@ -635,16 +546,15 @@ def bottom(top):
          "Reports"),
     ]
     col_w = 320
-    col_xs = [ax, ax + col_w + 12]
+    col_xs = [M + 320, M + 320 + col_w + 12]
     for i, (city, rest, src) in enumerate(also):
         col, row = divmod(i, 10)
         x = col_xs[col]
         y = top + 22 + row * 10
         cx = x
-        for txt, font, fill in [(str(i + 16) + ". ", ALSO_N, PAL["red"]),
-                                (city + " \u2014 ", ALSO_B, PAL["ink"]),
-                                (rest + " (" + src + ")", ALSO_T,
-                                 PAL["ink"])]:
+        for txt, font, fill in [(str(i + 16) + ". ", ALSO_N, RED),
+                                (city + " \u2014 ", ALSO_B, INK),
+                                (rest + " (" + src + ")", ALSO_T, INK)]:
             pen.text((cx, y), txt, font=font, fill=fill)
             cx += pen.textlength(txt, font=font)
         if cx > x + col_w:
@@ -664,20 +574,20 @@ def bottom(top):
     dc_lines = wrap(dc_text, FOOT, INNER - 16)
     dc_h = 6 + 12 + len(dc_lines) * 10 + 6
     pen.rectangle([M, dc_y, W - M, dc_y + dc_h],
-                  outline=PAL["red"], width=2)
-    pen.text((M + 8, dc_y + 6), "DATE CHECK", font=SECT, fill=PAL["red"])
-    draw_lines(M + 8, dc_y + 20, dc_lines, FOOT, PAL["ink"], 10)
+                  outline=RED, width=2)
+    pen.text((M + 8, dc_y + 6), "DATE CHECK", font=SECT, fill=RED)
+    draw_lines(M + 8, dc_y + 20, dc_lines, FOOT, INK, 10)
     foot_y = dc_y + dc_h + 8
     hline(foot_y)
     pen.text((M, foot_y + 8),
              "Every story here happened, or was first reported, on Thursday "
              "26 November 2026 in at least one time zone. Claims are "
              "attributed; forecasts are flagged. Original drawings.",
-             font=FOOT, fill=PAL["soft"])
+             font=FOOT, fill=SOFT)
     pen.text((M, foot_y + 20),
              "Sources: Reuters \u00b7 AP \u00b7 AFP \u00b7 Democracy Now! "
              "\u00b7 Daily Summary \u00b7 One Turn.",
-             font=FOOT, fill=PAL["soft"])
+             font=FOOT, fill=SOFT)
     print("final content bottom y:", foot_y + 32, "of", H)
     return foot_y
 
