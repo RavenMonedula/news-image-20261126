@@ -122,15 +122,19 @@ def mark(x, y, text):
 
 
 def masthead():
-    top = "THE WORLD IN ONE DAY  \u00b7  35 STORIES  \u00b7  THURSDAY'S NEWS, ONE PAGE"
-    pen.text((M, 10), top, font=EYEBROW, fill=PAL["ink"])
-    hline(28, weight=2, color=PAL["ink"])
-    pen.text((M, 34), "Thursday 26 November 2026", font=MAST,
+    pen.text((M, 10), "THE WORLD IN ONE DAY", font=EYEBROW,
              fill=PAL["ink"])
-    pen.text((M, 84),
-             "EU fights over \u20ac45bn Ukraine loan \u00b7 Kim widens nuclear "
-             "deployment \u00b7 Ukraine hits Russian airbase",
-             font=LEDE, fill=PAL["red"])
+    right = "35 STORIES \u00b7 THURSDAY'S NEWS, ONE PAGE"
+    pen.text((W - M - pen.textlength(right, font=EYEBROW), 10),
+             right, font=EYEBROW, fill=PAL["ink"])
+    hline(28, weight=2, color=PAL["ink"])
+    title = "Thursday 26 November 2026"
+    tw = pen.textlength(title, font=MAST)
+    pen.text(((W - tw) / 2, 34), title, font=MAST, fill=PAL["ink"])
+    lede = ("EU fights over \u20ac45bn Ukraine loan \u00b7 Kim widens nuclear "
+            "deployment \u00b7 Ukraine hits Russian airbase")
+    lw = pen.textlength(lede, font=LEDE)
+    pen.text(((W - lw) / 2, 84), lede, font=LEDE, fill=PAL["red"])
     hline(102)
 
 
