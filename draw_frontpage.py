@@ -234,6 +234,7 @@ def heroes(top):
     for i, s in enumerate(stories):
         x = xs[i]
         arts[i](x, top, hw, 92)
+        disc(x + 13, top + 13, 11, str(i + 1), MAP_N)
         y = top + 92 + 6
         pen.text((x, y), s["cap"], font=CAP, fill=SOFT)
         y += 12
@@ -431,6 +432,7 @@ def medium_grid(top):
             x = M + c * (col_w + col_gap)
             tag, title, src, mk, num = stories[i]
             scenes[i](x, y, col_w, 52)
+            disc(x + 13, y + 13, 11, str(i + 4), MAP_N)
             nfont = load("DejaVuSans-Bold.ttf", 12)
             nw = pen.textlength(num, font=nfont)
             pen.rectangle([x + col_w - nw - 12, y + 4, x + col_w - 4, y + 22],
