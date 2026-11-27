@@ -262,17 +262,18 @@ def scene_sat(x, y, w, h):
 
 def scene_oil(x, y, w, h):
     pen.rectangle([x, y, x + w, y + h], fill=(216, 228, 238))
-    pen.polygon([(x + 60, y + 52), (x + 100, y + 52), (x + 88, y + 10),
-                 (x + 72, y + 10)], fill=(60, 60, 60))
-    pen.line([(x + 60, y + 52), (x + 100, y + 52)], fill=(60, 60, 60),
-             width=2)
-    pen.polygon([(x + 76, y + 14), (x + 84, y + 14), (x + 80, y + 30)],
-                fill=(30, 30, 30))
-    pen.ellipse([x + 150, y + 8, x + 190, y + 48], fill=(20, 20, 20))
-    pen.ellipse([x + 158, y + 18, x + 182, y + 38], fill=GOLD)
-    pen.text((x + 164, y + 22), "$", font=load("DejaVuSans-Bold.ttf", 12),
-             fill=(20, 20, 20))
-    pen.text((x + 192, y + 26), "10B", font=load("DejaVuSans-Bold.ttf", 14),
+    pen.rectangle([x, y + 44, x + w, y + h], fill=(150, 110, 70))
+    pen.line([(x + 66, y + 44), (x + 76, y + 10)], fill=(50, 50, 50), width=3)
+    pen.line([(x + 104, y + 44), (x + 94, y + 10)], fill=(50, 50, 50), width=3)
+    for by in (18, 26, 34):
+        pen.line([(x + 70, y + by), (x + 100, y + by)], fill=(50, 50, 50),
+                 width=2)
+    pen.rectangle([x + 72, y + 6, x + 98, y + 12], fill=(50, 50, 50))
+    pen.polygon([(x + 166, y + 8), (x + 178, y + 26), (x + 154, y + 26)],
+                fill=(20, 20, 20))
+    pen.ellipse([x + 150, y + 20, x + 182, y + 44], fill=(20, 20, 20))
+    pen.ellipse([x + 160, y + 26, x + 172, y + 38], fill=GOLD)
+    pen.text((x + 188, y + 20), "10B", font=load("DejaVuSans-Bold.ttf", 14),
              fill=RED)
 
 
