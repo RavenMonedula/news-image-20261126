@@ -84,11 +84,13 @@ def hline(y, color=INK, width=1):
 
 
 def mark(x, y, text):
+    col = {"CONFIRMED": (0, 128, 60), "REPORTED": (198, 118, 0),
+           "CLAIM": RED}.get(text, RED)
     tw = pen.textlength(text, font=MARK)
     pad = 4
     pen.rectangle([x, y, x + tw + 2 * pad, y + 13],
-                  outline=RED, width=1)
-    pen.text((x + pad, y + 2), text, font=MARK, fill=RED)
+                  outline=col, width=1)
+    pen.text((x + pad, y + 2), text, font=MARK, fill=col)
     return tw + 2 * pad
 
 
@@ -273,8 +275,6 @@ def scene_oil(x, y, w, h):
                 fill=(20, 20, 20))
     pen.ellipse([x + 150, y + 20, x + 182, y + 44], fill=(20, 20, 20))
     pen.ellipse([x + 160, y + 26, x + 172, y + 38], fill=GOLD)
-    pen.text((x + 188, y + 20), "10B", font=load("DejaVuSans-Bold.ttf", 14),
-             fill=RED)
 
 
 def scene_mine(x, y, w, h):
@@ -285,9 +285,6 @@ def scene_mine(x, y, w, h):
     pen.rectangle([x, y + 40, x + w, y + h], fill=(40, 110, 170))
     for wx in (0, 58, 116, 174):
         pen.ellipse([x + wx, y + 38, x + wx + 58, y + 50], fill=(90, 160, 210))
-    pen.rectangle([x + 8, y + 8, x + 46, y + 26], fill=RED)
-    pen.text((x + 12, y + 11), "13", font=load("DejaVuSans-Bold.ttf", 12),
-             fill=WHITE)
 
 
 def scene_court(x, y, w, h):
@@ -297,9 +294,6 @@ def scene_court(x, y, w, h):
     for cx in (66, 84, 102, 120):
         pen.rectangle([x + cx, y + 28, x + cx + 6, y + 46], fill=(70, 70, 70))
     pen.rectangle([x + 60, y + 46, x + 132, y + 50], fill=(70, 70, 70))
-    pen.rectangle([x + 160, y + 12, x + 216, y + 36], fill=RED)
-    pen.text((x + 168, y + 17), "5-4", font=load("DejaVuSans-Bold.ttf", 14),
-             fill=WHITE)
 
 
 def scene_vote(x, y, w, h):
@@ -320,9 +314,6 @@ def scene_ship(x, y, w, h):
     for cx, col in ((30, (200, 60, 60)), (70, (60, 140, 80)),
                     (110, (200, 160, 40)), (150, (60, 100, 180))):
         pen.rectangle([x + cx, y + 14, x + cx + 36, y + 36], fill=col)
-    pen.rectangle([x + 186, y + 10, x + 224, y + 34], fill=RED)
-    pen.text((x + 192, y + 14), "15%", font=load("DejaVuSans-Bold.ttf", 12),
-             fill=WHITE)
 
 
 def scene_blast(x, y, w, h):
@@ -407,29 +398,29 @@ def medium_grid(top):
               scene_chip, scene_tv]
     stories = [
         ("WASHINGTON \u00b7 SPACE",
-         "FCC clears SpaceX to launch 1m satellites", "FCC", "CONFIRMED"),
+         "FCC clears SpaceX to launch 1m satellites", "FCC", "CONFIRMED", "1M"),
         ("MOSCOW \u00b7 ENERGY",
-         "US-led group to buy LUKOIL's global assets", "Reuters", "REPORTED"),
+         "US-led group to buy LUKOIL's global assets", "Reuters", "REPORTED", "$10B"),
         ("BOGOR \u00b7 DISASTER",
-         "13 miners trapped in flooded gold mine", "AFP", "REPORTED"),
+         "13 miners trapped in flooded gold mine", "AFP", "REPORTED", "13"),
         ("SAN JUAN \u00b7 ENERGY",
-         "Puerto Rico court cancels Luma power deal", "AP", "CONFIRMED"),
+         "Puerto Rico court cancels Luma power deal", "AP", "CONFIRMED", "5-4"),
         ("MADRID \u00b7 POLITICS",
-         "Spain heads to snap vote on Sunday", "Reuters", "CONFIRMED"),
+         "Spain heads to snap vote on Sunday", "Reuters", "CONFIRMED", "VOTE"),
         ("TAIPEI \u00b7 TRADE",
-         "US tariffs on Taiwan up to 15%, chips exempt", "Reuters", "REPORTED"),
+         "US tariffs on Taiwan up to 15%, chips exempt", "Reuters", "REPORTED", "15%"),
         ("HASAKAH \u00b7 WAR",
-         "ISIL suicide attack kills two in Syria", "Reports", "REPORTED"),
+         "ISIL suicide attack kills two in Syria", "Reports", "REPORTED", "2 KILLED"),
         ("LUSAKA \u00b7 POLITICS",
-         "Zambia bans protest over term limits", "Reports", "REPORTED"),
+         "Zambia bans protest over term limits", "Reports", "REPORTED", "BAN"),
         ("SANAA \u00b7 WAR",
-         "Blast hits Sanaa as coalition intercepts", "Reports", "REPORTED"),
+         "Blast hits Sanaa as coalition intercepts", "Reports", "REPORTED", "BLAST"),
         ("CANBERRA \u00b7 TECH",
-         "Australia tightens rules on tech giants", "Reports", "CONFIRMED"),
+         "Australia tightens rules on tech giants", "Reports", "CONFIRMED", "LAW"),
         ("SANTA CLARA \u00b7 MARKETS",
-         "S&P warns Nvidia rating could be cut", "Reuters", "REPORTED"),
+         "S&P warns Nvidia rating could be cut", "Reuters", "REPORTED", "1 NOTCH"),
         ("WASHINGTON \u00b7 COURTS",
-         "Judge blocks ABC licence review", "AP", "CONFIRMED"),
+         "Judge blocks ABC licence review", "AP", "CONFIRMED", "1ST"),
     ]
     col_w, col_gap, row_gap = 232, 12, 10
     y = top + 22
@@ -438,8 +429,13 @@ def medium_grid(top):
         for c in range(4):
             i = r * 4 + c
             x = M + c * (col_w + col_gap)
-            tag, title, src, mk = stories[i]
+            tag, title, src, mk, num = stories[i]
             scenes[i](x, y, col_w, 52)
+            nfont = load("DejaVuSans-Bold.ttf", 12)
+            nw = pen.textlength(num, font=nfont)
+            pen.rectangle([x + col_w - nw - 12, y + 4, x + col_w - 4, y + 22],
+                          fill=GOLD)
+            pen.text((x + col_w - nw - 7, y + 6), num, font=nfont, fill=INK)
             ty = y + 52 + 4
             pen.text((x, ty), tag, font=HERO_G, fill=RED)
             ty += 12
@@ -459,13 +455,13 @@ def dotted_map(x, y, w, h):
     mp = Image.open(os.path.join(BASE, "worldmap.png")).convert("L")
     mw, mh = mp.size
     px = mp.load()
-    for sy in range(0, mh, 3):
-        for sx in range(0, mw, 3):
+    for sy in range(0, mh, 2):
+        for sx in range(0, mw, 2):
             if px[sx, sy] < 128:
                 dx = x + sx / mw * w
                 dy = y + sy / mh * h
                 pen.ellipse([dx - 1, dy - 1, dx + 1, dy + 1],
-                            fill=(150, 150, 150))
+                            fill=(110, 110, 110))
     return 84.0, -58.0
 
 
